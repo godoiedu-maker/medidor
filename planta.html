@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#14201b">
+<title>Leitor de planta</title>
+<!-- Medidor - (c) 2026 Eduardo Godoi. Leitor de planta. -->
+<style>
+:root{--bg:#f2f1ec;--panel:#fff;--fg:#1b2621;--muted:#66716b;--line:#d8d5cb;--accent:#0f6b4f;--accent-fg:#fff;--top:#14201b;--top-fg:#eef3f0;--warn:#a86a00;--body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#101614;--panel:#18211d;--fg:#e4ebe7;--muted:#90a098;--line:#2b3732;--accent:#3bb88a;--accent-fg:#08110d;--top:#0b100e}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--fg);font:16px/1.4 var(--body);-webkit-tap-highlight-color:transparent;display:flex;flex-direction:column}
+.top{background:var(--top);color:var(--top-fg);display:flex;align-items:center;gap:6px;padding:max(6px,env(safe-area-inset-top)) 10px 6px}
+.top .tt{flex:1;min-width:0;line-height:1.15}.top .tt b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.top .tt small{color:#9fb0a8;font-size:.78rem;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bt{border:0;border-radius:10px;min-height:44px;padding:0 14px;font:600 .9rem var(--body);cursor:pointer;background:#ffffff1a;color:inherit;display:inline-flex;align-items:center;gap:6px}
+.bt.pri{background:var(--accent);color:var(--accent-fg)}
+.bt.on{background:#e3a640;color:#1b1206}
+.palco{position:relative;flex:1;min-height:0;background:#fff;touch-action:none;overflow:hidden}
+#tela{position:absolute;inset:0;width:100%;height:100%}
+.vazio{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;color:#555;background:var(--bg)}
+.vazio .big{font-size:3rem}
+.dica{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:#14201be6;color:#fff;padding:8px 14px;border-radius:20px;font-size:.88rem;max-width:92%;text-align:center;pointer-events:none}
+.ferr{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:8px}
+.ferr .bt{background:#14201bd9;color:#fff;justify-content:center;min-width:48px}
+.ferr .bt.on{background:#e3a640;color:#1b1206}
+/* faixa dos ambientes */
+.amb{background:var(--panel);border-top:1px solid var(--line);padding:8px 10px max(8px,env(safe-area-inset-bottom))}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;display:flex;align-items:center;gap:8px;border:2px solid var(--line);background:var(--panel);color:var(--fg);border-radius:12px;padding:6px 12px;min-height:48px;cursor:pointer;font:600 .88rem var(--body);text-align:left}
+.chip .bola{width:16px;height:16px;border-radius:5px;flex:none}
+.chip small{display:block;color:var(--muted);font-weight:400;font-size:.75rem}
+.chip.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+.chip.alerta small{color:var(--warn)}
+@media (min-width:900px){.chips{flex-wrap:wrap;overflow:visible}}
+/* tablet deitado / PC: ambientes numa coluna do lado direito */
+@media (min-width:900px) and (orientation:landscape){
+  body{display:grid;grid-template-rows:auto 1fr;grid-template-columns:1fr 330px}
+  .top{grid-column:1/3}
+  .amb{border-top:0;border-left:1px solid var(--line);overflow:auto;padding:10px}
+  .chips{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .chip{min-width:0}.chip>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ficha{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+  .acoes .bt{flex:1 1 45%;justify-content:center}
+}
+/* ficha do ambiente */
+.ficha{margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ficha h3{margin:0;font-size:1.05rem;flex:1 1 100%;display:flex;gap:8px;align-items:center}
+.ficha .med{color:var(--muted);font-size:.85rem;flex:1 1 100%}
+.paredes{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%}
+.pw{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--bg);font:600 .85rem ui-monospace,Consolas,monospace;cursor:pointer;color:var(--fg)}
+.pw b{color:var(--accent)}
+.acoes{display:flex;gap:8px;flex-wrap:wrap;flex:1 1 100%}
+.acoes .bt{background:var(--bg);color:var(--fg);border:1px solid var(--line)}
+.acoes .bt.pri{background:var(--accent);color:var(--accent-fg);border:0}
+/* painel de ajustes */
+.fundo{position:fixed;inset:0;background:#0008;z-index:30;display:flex;align-items:flex-end;justify-content:center}
+.folha{background:var(--panel);width:100%;max-width:560px;max-height:85vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px max(16px,env(safe-area-inset-bottom))}
+.folha h2{margin:0 0 8px;font-size:1.1rem}.folha h4{margin:14px 0 6px;font-size:.95rem}
+.folha label.cam{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.folha label.cam input{width:22px;height:22px}
+.folha .nota{color:var(--muted);font-size:.82rem}
+.folha input[type=range]{width:100%}
+.folha .lin{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.folha .lin .bt{background:var(--bg);color:var(--fg);border:1px solid var(--line)}.folha .lin .bt.pri{background:var(--accent);color:var(--accent-fg);border:0}
+#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#14201b;color:#fff;padding:10px 16px;border-radius:10px;z-index:40;max-width:90%;text-align:center}
+.giro{width:38px;height:38px;border:4px solid #cfd8d3;border-top-color:var(--accent);border-radius:50%;animation:g 1s linear infinite}@keyframes g{to{transform:rotate(1turn)}}
+</style></head>
+<body>
+<div class="top">
+  <div class="tt"><b id="tNome">Leitor de planta</b><small id="tSub">Abra o PDF da planta do cliente</small></div>
+  <button class="bt" id="bAjustes" title="Camadas e ajustes" hidden>⚙️</button>
+  <button class="bt pri" id="bAbrir">📂 Abrir</button>
+  <button class="bt" id="bSair" hidden title="Voltar ao app">✕</button>
+  <input type="file" id="arq" accept=".pdf,application/pdf,image/*,.dwg" hidden>
+</div>
+
+<div class="palco" id="palco">
+  <canvas id="tela"></canvas>
+  <div class="vazio" id="vazio">
+    <div class="big">🗺️</div>
+    <div><b>Abra a planta do cliente</b><br>PDF do arquiteto (o ideal) ou foto/print da planta.</div>
+    <button class="bt pri" id="bAbrir2">📂 Escolher arquivo</button>
+    <div class="nota" style="font-size:.82rem;color:var(--muted);max-width:420px">O app separa sozinho cada ambiente (sala, cozinha, quartos, WC). Toque num ambiente para trabalhar só nele.</div>
+  </div>
+  <div class="vazio" id="lendo" hidden><div class="giro"></div><div>Lendo a planta e separando os ambientes…</div></div>
+  <div class="dica" id="dica" hidden></div>
+  <div class="ferr" id="ferr" hidden>
+    <button class="bt" id="bNovo" title="Marcar ambiente">＋</button>
+    <button class="bt" id="bDiv" title="Dividir ambiente">✂️</button>
+    <button class="bt" id="bVer" title="Ver planta inteira">⤢</button>
+  </div>
+</div>
+
+<div class="amb" id="amb" hidden>
+  <div class="chips" id="chips"></div>
+  <div id="todosBox" hidden style="margin-top:8px"><button class="bt" id="bTodos" style="background:var(--accent);color:var(--accent-fg);width:100%;justify-content:center">📤 Criar todos os ambientes no projeto</button></div>
+  <div class="ficha" id="ficha" hidden></div>
+</div>
+
+<div class="fundo" id="fAjustes" hidden><div class="folha">
+  <h2>Camadas e ajustes</h2>
+  <div class="nota" id="ajInfo"></div>
+  <h4>Camadas que são parede, porta ou janela</h4>
+  <div class="nota">Desmarque as camadas de móveis e decoração. Marque se faltou alguma parede.</div>
+  <div id="ajCam"></div>
+  <h4>Fechar frestas: <span id="ajFolgaV"></span></h4>
+  <div class="nota">Se dois ambientes saíram juntos (vazou por uma fresta), aumente. Se um ambiente ficou faltando pedaço, diminua.</div>
+  <input type="range" id="ajFolga" min="0" max="6" step="1">
+  <h4>Escala</h4>
+  <div class="nota" id="ajEsc"></div>
+  <div class="lin"><button class="bt" id="ajFechar">Fechar</button><button class="bt pri" id="ajAplicar">Aplicar</button></div>
+</div></div>
+
+<div class="fundo" id="fPerg" hidden><div class="folha">
+  <h2 id="pgT"></h2><div class="nota" id="pgN"></div>
+  <input id="pgI" style="width:100%;font-size:16px;padding:12px;border:1px solid var(--line);border-radius:10px;margin-top:10px;background:var(--bg);color:var(--fg)">
+  <textarea id="pgX" readonly style="width:100%;height:220px;font:12px ui-monospace,monospace;margin-top:10px" hidden></textarea>
+  <div class="lin"><button class="bt" id="pgNao">Cancelar</button><button class="bt pri" id="pgSim">OK</button></div>
+</div></div>
+<div id="toast" hidden></div>
+
+<script src="planta_leitor.js"></script>
+<script>(()=>{"use strict";const e=e=>document.querySelector(e),a=window.PlantaLeitor;let t=null,n=null,o=null,i=!1;const l={s:1,x:0,y:0},s=e("#tela"),c=s.getContext("2d"),r=e("#palco");let d;const u=(a,t=2800)=>{const n=e("#toast");n.textContent=a,n.hidden=!1,clearTimeout(d),d=setTimeout(()=>n.hidden=!0,t)},m=e=>String(e??"").replace(/[&<>"]/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[e])),p=e=>e.areaM2?e.areaM2.toFixed(1).replace(".",",")+" m²":"",h=e=>null==e?"?":(e/1e3).toFixed(2).replace(".",",")+" m";function f(a,t,n,o="OK",i=null){return new Promise(l=>{e("#pgT").textContent=a,e("#pgN").textContent=t||"";const s=e("#pgI"),c=e("#pgX");s.hidden=null==n,s.value=n??"",c.hidden=null==i,c.value=i??"",e("#pgSim").textContent=o,e("#fPerg").hidden=!1,s.hidden||setTimeout(()=>{s.focus(),s.select()},50);const r=a=>{e("#fPerg").hidden=!0,e("#pgSim").onclick=e("#pgNao").onclick=s.onkeydown=null,l(a)};e("#pgSim").onclick=()=>r(null==n||s.value),e("#pgNao").onclick=()=>r(null),s.onkeydown=e=>{"Enter"===e.key&&r(s.value)}})}function b(){const a=t.ambientes.length,n=t.escala?t.escala.auto?`escala pelas cotas (${t.escala.cotas} conferem)`:"escala ajustada à mão":"sem escala";e("#tSub").textContent=`${a} ambiente${1===a?"":"s"} · ${n}`}function g(){const e=r.getBoundingClientRect(),a=devicePixelRatio||1;return s.width=Math.round(e.width*a),s.height=Math.round(e.height*a),{w:e.width,h:e.height,d:a}}function v(e){const{w:a,h:n}=g(),[o,i,s,c]=e||[0,0,t.W,t.H],r=e?40:10,d=s-o,u=c-i;l.s=Math.min((a-2*r)/d,(n-2*r-0)/u),l.x=a/2-(o+d/2)*l.s,l.y=n/2-(i+u/2)*l.s,y()}e("#bAbrir").onclick=e("#bAbrir2").onclick=()=>e("#arq").click(),e("#arq").onchange=async i=>{const l=i.target.files[0];if(i.target.value="",l)if(/\.dwg$/i.test(l.name))u("DWG não abre no tablet/celular. Peça ao arquiteto o PDF da planta (de preferência com camadas) ou salve o DWG como PDF no PC.",7e3);else{e("#vazio").hidden=!0,e("#lendo").hidden=!1;try{t=await a.abrir(l),n=null,o=null,e("#tNome").textContent=l.name.replace(/\.[^.]+$/,""),e("#ferr").hidden=!1,e("#amb").hidden=!1,e("#bAjustes").hidden="pdf"!==t.tipo,b(),v(),$(),t.semCamadas?S("Esta planta não tem camadas. Toque em ＋ e depois dentro de cada ambiente para marcar.",6e3):t.ambientes.length||S("Não achei nomes de ambiente. Toque em ＋ e depois dentro de cada ambiente.",6e3)}catch(a){console.error(a),e("#vazio").hidden=!1,u("Não consegui abrir: "+(a.message||a),5e3)}finally{e("#lendo").hidden=!0}}};let x=0;function y(){t&&(cancelAnimationFrame(x),x=requestAnimationFrame(()=>{const e=devicePixelRatio||1;c.setTransform(1,0,0,1,0,0),c.fillStyle="#fff",c.fillRect(0,0,s.width,s.height),c.setTransform(l.s*e,0,0,l.s*e,l.x*e,l.y*e),c.imageSmoothingEnabled=!0;const a=e=>{c.beginPath(),e.poli.forEach((e,a)=>a?c.lineTo(e[0],e[1]):c.moveTo(e[0],e[1])),c.closePath()};if(n){c.globalAlpha=.07,c.drawImage(t.base,0,0),c.globalAlpha=1,c.drawImage(function(e){if(w&&w.a===e&&w.poli===e.poli)return w.c;const a=w&&w.c.width===t.W&&w.c.height===t.H?w.c:document.createElement("canvas");a.width=t.W,a.height=t.H;const n=a.getContext("2d");n.beginPath(),e.poli.forEach((e,a)=>a?n.lineTo(e[0],e[1]):n.moveTo(e[0],e[1])),n.closePath(),n.fillStyle="#000",n.fill();const o=t.escala?250/t.escala.mmPx:20;return n.lineWidth=2*o,n.lineJoin="round",n.strokeStyle="#000",n.stroke(),n.globalCompositeOperation="source-in",n.drawImage(t.base,0,0),n.globalCompositeOperation="source-over",w={a:e,poli:e.poli,c:a},a}(n),0,0),c.save(),a(n),c.fillStyle=n.cor,c.globalAlpha=.12,c.fill(),c.globalAlpha=1,c.lineWidth=3/l.s,c.strokeStyle=n.cor,c.stroke(),c.restore(),c.font=`bold ${14/l.s}px system-ui`,c.textAlign="center",c.textBaseline="middle";for(const e of n.paredes){if(null!=e.mm&&e.mm<300)continue;const a=(e.a[0]+e.b[0])/2,t=(e.a[1]+e.b[1])/2,o=11/l.s;c.fillStyle=n.cor,c.beginPath(),c.arc(a,t,o,0,7),c.fill(),c.fillStyle="#fff",c.fillText(e.letra,a,t+1/l.s)}}else{c.drawImage(t.base,0,0);for(const e of t.ambientes)a(e),c.fillStyle=e.cor,c.globalAlpha=.26,c.fill(),c.globalAlpha=1,c.lineWidth=2/l.s,c.strokeStyle=e.cor,c.stroke()}F&&(c.lineWidth=4/l.s,c.strokeStyle="#d33",c.setLineDash([10/l.s,6/l.s]),c.beginPath(),c.moveTo(F[0],F[1]),c.lineTo(F[2],F[3]),c.stroke(),c.setLineDash([]))}))}let w=null;function $(){const o=e("#chips");let l=`<button class="chip ${n?"":"sel"}" data-i="-1"><span class="bola" style="background:conic-gradient(#3f8fd2 0 25%,#e07b39 0 50%,#4caf6e 0 75%,#c9497c 0)"></span><span>Todos<small>planta inteira</small></span></button>`;t.ambientes.forEach((e,a)=>{l+=`<button class="chip ${n===e?"sel":""} ${e.vazou?"alerta":""}" data-i="${a}"><span class="bola" style="background:${e.cor}"></span><span>${m(e.nome)}<small>${C.has(e.chave)?"✓ no projeto · ":""}${e.vazou?"⚠ vazou, confira":p(e)||"&nbsp;"}</small></span></button>`}),o.innerHTML=l,e("#todosBox").hidden=!j||!t.ambientes.length||!!n,o.querySelectorAll(".chip").forEach(e=>e.onclick=()=>k(+e.dataset.i<0?null:t.ambientes[+e.dataset.i])),function(){const o=e("#ficha");if(!n)return void(o.hidden=!0);o.hidden=!1;const l=n,s=l.paredes.filter(e=>null==e.mm||e.mm>=300);o.innerHTML=`<h3><span class="bola" style="width:14px;height:14px;border-radius:4px;background:${l.cor}"></span>${m(l.nome)}</h3>\n    <div class="med">${l.areaM2?`${p(l)} · ${h(l.larg)} × ${h(l.prof)} (por fora do contorno)`:"Sem escala: toque numa parede e diga quanto ela mede."}${l.vazou?' · ⚠ este ambiente vazou para fora: ajuste "Fechar frestas" ou divida com ✂️':""}</div>\n    <div class="paredes">${s.map(e=>`<button class="pw" data-l="${e.letra}"><b>${e.letra}</b> ${null!=e.mm?(e.mm/1e3).toFixed(2).replace(".",","):"—"}</button>`).join("")}</div>\n    <div class="acoes">\n      <button class="bt" id="fNome">✏️ Nome</button>\n      <button class="bt" id="fDiv">✂️ Dividir</button>\n      <button class="bt" id="fDel">🗑️ Tirar</button>\n      <button class="bt pri" id="fUsar">📤 ${j?"Criar no projeto":"Usar este ambiente"}</button>\n    </div>`,o.querySelectorAll(".pw").forEach(e=>e.onclick=async()=>{const n=l.paredes.find(a=>a.letra===e.dataset.l),o=await f(`Parede ${n.letra}: quanto mede de verdade?`,"Em milímetros. O app corrige a escala da planta toda por ela.",n.mm||""),i=parseFloat(String(o||"").replace(",","."));i>0&&(a.ajustaEscala(t,n.px,i),b(),$(),y(),u("Escala ajustada pela parede "+n.letra))}),e("#fNome").onclick=async()=>{const e=await f("Nome do ambiente","",l.nome);e&&e.trim()&&(a.renomear(t,l,e.trim()),$())},e("#fDiv").onclick=()=>q("div"),e("#fDel").onclick=async()=>{await f(`Tirar "${l.nome}" da lista?`,"Ele volta se você abrir a planta de novo.",null,"Tirar")&&(a.apagar(t,l),n=null,b(),$(),v())},e("#fUsar").onclick=()=>function(e){const n=a.exportar(t,e);if(j){if(C.has(e.chave)&&!i)return i=!0,void u("Este já foi criado. Toque de novo para criar outra cópia.");i=!1;const a=T(e);return void u(a?`✓ ${e.nome} criado no projeto com ${a} paredes. Feche (✕) para ver.`:"Não consegui criar.",3500)}const o=JSON.stringify(n,null,1);f(e.nome+" pronto para o app","Nesta versão de teste o ambiente sai como texto. Quando o leitor entrar no app, este botão cria o ambiente direto, com as paredes.",null,"Copiar",o).then(e=>{e&&navigator.clipboard.writeText(o).then(()=>u("Copiado."),()=>u("Não deu para copiar aqui."))})}(l)}();const s=o.querySelector(".chip.sel");s&&s.scrollIntoView({block:"nearest",inline:"center",behavior:"smooth"})}function k(e){n=e&&n===e?null:e,$(),n?v(n.caixa):v()}addEventListener("resize",()=>{t&&(g(),y())});const j=(()=>{try{return window.parent!==window&&"function"==typeof window.parent.plantaUsar?window.parent:null}catch(e){return null}})();j&&(e("#bSair").hidden=!1,e("#bSair").onclick=()=>j.plantaFechar());const C=new Set;function T(e){const n=j.plantaUsar(a.exportar(t,e));return n&&(C.add(e.chave),$()),n}let E;function S(a,t){const n=e("#dica");n.textContent=a,n.hidden=!a,clearTimeout(E),t&&(E=setTimeout(()=>n.hidden=!0,t))}function q(a){o=o===a?null:a,e("#bNovo").classList.toggle("on","novo"===o),e("#bDiv").classList.toggle("on","div"===o),S("novo"===o?"Toque dentro do ambiente que faltou.":"div"===o?"Arraste uma linha atravessando o ambiente onde quer dividir (ex.: entre sala e cozinha).":"")}e("#bTodos").onclick=async()=>{const e=t.ambientes.filter(e=>!C.has(e.chave));e.length?await f(`Criar ${e.length} ambiente${e.length>1?"s":""} no projeto?`,e.map(e=>e.nome).join(" · "),null,"Criar")&&(e.forEach(T),u(`✓ ${e.length} ambiente(s) criados. Feche (✕) para ver no projeto.`,4e3)):u("Todos já foram criados no projeto.")},e("#bNovo").onclick=()=>q("novo"),e("#bDiv").onclick=()=>q("div"),e("#bVer").onclick=()=>{n=null,$(),v()};const A=new Map;let P=null,F=null,M=!1;const N=(e,a)=>{const t=r.getBoundingClientRect();return[(e-t.left-l.x)/l.s,(a-t.top-l.y)/l.s]};r.addEventListener("pointerdown",e=>{if(t&&e.target===s)if(s.setPointerCapture(e.pointerId),A.set(e.pointerId,[e.clientX,e.clientY]),M=!1,1===A.size){if(P={x:e.clientX,y:e.clientY,vx:l.x,vy:l.y},"div"===o){const a=N(e.clientX,e.clientY);F=[a[0],a[1],a[0],a[1]]}}else if(2===A.size){F=null;const[e,a]=[...A.values()];P={d:Math.hypot(e[0]-a[0],e[1]-a[1]),s:l.s,mx:(e[0]+a[0])/2,my:(e[1]+a[1])/2,vx:l.x,vy:l.y}}}),r.addEventListener("pointermove",e=>{if(!A.has(e.pointerId))return;A.set(e.pointerId,[e.clientX,e.clientY]);const a=r.getBoundingClientRect();if(1===A.size&&P){if(Math.hypot(e.clientX-P.x,e.clientY-P.y)>8&&(M=!0),F){const a=N(e.clientX,e.clientY);F[2]=a[0],F[3]=a[1]}else l.x=P.vx+e.clientX-P.x,l.y=P.vy+e.clientY-P.y;y()}else if(2===A.size&&P&&P.d){M=!0;const[e,t]=[...A.values()],n=Math.hypot(e[0]-t[0],e[1]-t[1]),o=(e[0]+t[0])/2,i=(e[1]+t[1])/2,s=Math.max(.05,Math.min(12,P.s*n/P.d)),c=(P.mx-a.left-P.vx)/P.s,r=(P.my-a.top-P.vy)/P.s;l.s=s,l.x=o-a.left-c*s,l.y=i-a.top-r*s,y()}});const z=e=>{if(!A.has(e.pointerId))return;const i=1===A.size;if(A.delete(e.pointerId),i){if(F){const[e,o,i,s]=F;if(F=null,Math.hypot(i-e,s-o)*l.s>30){n&&n.nome;a.dividir(t,e,o,i,s),n=null,q(null),b(),$(),y(),u("Dividido. Toque em cada parte e use ✏️ Nome para nomear.")}else y();return}M||async function(e,i){const[s,c]=N(e,i);if("novo"===o){const e=await f("Nome do ambiente","O app pinta a partir do ponto que você tocou até bater nas paredes.","Ambiente "+(t.ambientes.length+1));if(null==e)return;const o=a.novoAmbiente(t,s,c,e.trim());return q(null),b(),void(o?(n=o,$(),v(o.caixa),o.vazou&&u("Esse espaço não fecha (vaza para fora). Use ✂️ para fechar.",5e3)):($(),u("Toque num espaço livre, longe das linhas.")))}const d=Date.now();if(d-D<300){const a=2,t=r.getBoundingClientRect();return l.x=e-t.left-(e-t.left-l.x)*a,l.y=i-t.top-(i-t.top-l.y)*a,l.s*=a,y(),void(D=0)}D=d;const m=a.ambienteEm(t,s,c);m&&m!==n&&k(m)}(e.clientX,e.clientY),P=null}else P=null};r.addEventListener("pointerup",z),r.addEventListener("pointercancel",z),r.addEventListener("wheel",e=>{if(!t)return;e.preventDefault();const a=r.getBoundingClientRect(),n=Math.exp(.0015*-e.deltaY),o=(e.clientX-a.left-l.x)/l.s,i=(e.clientY-a.top-l.y)/l.s;l.s=Math.max(.05,Math.min(12,l.s*n)),l.x=e.clientX-a.left-o*l.s,l.y=e.clientY-a.top-i*l.s,y()},{passive:!1});let D=0;e("#bAjustes").onclick=()=>{e("#ajInfo").textContent=t.camadas.length?`Esta planta tem ${t.camadas.length} camadas (layers) do AutoCAD.`:"Esta planta não tem camadas.",e("#ajCam").innerHTML=t.camadas.map((e,a)=>`<label class="cam"><input type="checkbox" data-i="${a}" ${e.parede?"checked":""}> ${m(e.nome)}</label>`).join(""),e("#ajFolga").value=t.folga,e("#ajFolgaV").textContent=t.folga,e("#ajEsc").textContent=t.escala?`1 px = ${t.escala.mmPx.toFixed(2)} mm ${t.escala.auto?`(achada em ${t.escala.cotas} de ${t.escala.total} cotas)`:"(ajustada à mão)"}. Para corrigir, escolha um ambiente e toque numa parede.`:"Não achei a escala. Escolha um ambiente e toque numa parede para dizer quanto ela mede.",e("#fAjustes").hidden=!1},e("#ajFolga").oninput=a=>e("#ajFolgaV").textContent=a.target.value,e("#ajFechar").onclick=()=>e("#fAjustes").hidden=!0,e("#ajAplicar").onclick=async()=>{e("#fAjustes").hidden=!0,e("#lendo").hidden=!1,await new Promise(e=>setTimeout(e,30)),document.querySelectorAll("#ajCam input").forEach(e=>t.camadas[+e.dataset.i].parede=e.checked),t.folga=+e("#ajFolga").value,await a.trocarCamadas(t),e("#lendo").hidden=!0,n=null,b(),$(),v()}})();</script>
+</body></html>
